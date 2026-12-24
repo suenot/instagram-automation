@@ -165,6 +165,10 @@ def test_conversation_variants():
     for closed in ({"system_folder": "PENDING"}, {"input_mode": 1}, {"reachability_status": "UNREACHABLE_USER"}, {"users": [user(ANN, friendship_status={"blocking": True})]}):
         assert not shown(**closed)["can_reply"]
     assert parse.conversation(raw_thread("1", []), MAX)["last_message"] is None
+    # The list names neither the kind nor the words of such a line, only its snippet: "Ann liked a message" must not look like a message.
+    liked = raw_message(2, 2, text=None, content_type="NOT_SET", igd_snippet="Ann liked a message", content={"__typename": "SlideMessageAdminText"})
+    assert parse.conversation(raw_thread("1", [raw_message(1, 1), liked]), MAX)["last_message"]["text"] == "hi"
+    assert parse.conversation(raw_thread("1", [liked]), MAX)["last_message"] is None
 
 
 @pytest.fixture

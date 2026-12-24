@@ -4,6 +4,16 @@ All notable changes to this project are documented here. The format follows Keep
 
 ## [Unreleased]
 
+## [0.3.2] - 2026-12-24
+
+### Fixed
+
+- A reaction no longer looks like a message in the list of conversations. When somebody liked a message, the list showed Instagram's line about it, such as "Ann liked a message", as their last message, and an inbox application was told of a new message. The last real message is shown now.
+
+### Changed
+
+- The README says what was checked on a real inbox: listing the conversations and reading them page by page.
+
 ## [0.3.1] - 2026-12-24
 
 ### Fixed

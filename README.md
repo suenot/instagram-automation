@@ -101,7 +101,7 @@ The journal keeps a digest of each message, not its text.
 
 ### Limits
 
-Checked on the live site with an empty inbox: signing in with a saved session, asking for the conversations, and typing a message without sending it. Reading real conversations and sending were so far checked only in the real browser against an invented page built like Instagram's.
+Checked on the live site with a real inbox: finding out who is signed in from a saved session, listing the conversations, and reading them page by page. Groups, unread conversations, message requests, professional accounts and sending were so far checked only in the real browser against an invented page built like Instagram's.
 
 Text messages of up to 1000 characters in existing conversations. A long message takes about a minute, because it is typed key by key. Attachments are listed by kind; they are not downloaded or sent. Accept a message request on Instagram before answering it. A professional account shows its Primary folder.
 
