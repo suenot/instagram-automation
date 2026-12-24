@@ -41,6 +41,7 @@ class Mailbox:
     def __init__(self, threads, professional=False):
         self.threads, self.professional, self.pinned, self.errors = threads, professional, [], None
         self.asked, self.sent = [], []
+        self.lost = False  # an unnamed message does not show up in the conversation
 
     def answer(self, body: str) -> dict:
         form = dict(parse_qsl(body, keep_blank_values=True))
@@ -51,7 +52,8 @@ class Mailbox:
         if name == SEND:
             self.sent.append(values)
             if values["text"] == UNNAMED:
-                self.threads["55555"]["slide_messages"]["edges"].insert(0, {"node": raw_message(8, int(time.time() * 1000), ME, UNNAMED)})
+                if not self.lost:
+                    self.threads["55555"]["slide_messages"]["edges"].insert(0, {"node": raw_message(8, int(time.time() * 1000), ME, UNNAMED)})
                 return {"data": {"xig_direct_text_send_with_slide_messaging_response": {}}}
             return {"data": {"xig_direct_text_send_with_slide_messaging_response": {"message_id": "mid.$sent", "timestamp_ms": "9000", "id": "mid.$sent"}}}
         if name == READ:

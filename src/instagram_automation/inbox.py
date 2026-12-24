@@ -297,6 +297,7 @@ class Instagram(Client):
                 raise InboxError("TEXT_MISMATCH", "The message field does not hold the requested text.", 3)
             # The button is there only while the field holds something to send.
             button = await one(self.page.locator('[role="button"][aria-label="Send"], [role="button"][aria-label="Отправить"]'), "the Send button")
+            known = {item["id"] for item in await self.messages(conversation)} if before_send else set()
             self._same(conversation)
         except BaseException:
             await self._clear(editor)
@@ -312,7 +313,7 @@ class Instagram(Client):
         if response.status >= 400:
             raise InboxError("SEND_REJECTED", f"Instagram answered the send with status {response.status}; look at the conversation.", 4)
         try:
-            payload = decoded((await response.body()).decode())
+            payload = decoded((await asyncio.wait_for(response.body(), ANSWER_WITHIN)).decode())
         except Exception:
             payload = {}
         error = refused(payload, 4)
@@ -323,7 +324,7 @@ class Instagram(Client):
         if moment and name:
             return {"id": f"{moment}.{name}", "created_at": parse.iso(moment)}
         # Accepted, but in an unknown form: the conversation itself names the message.
-        return await accepted_message(self, conversation, text, clicked)
+        return await accepted_message(self, conversation, text, clicked, known)
 
     def _same(self, conversation):
         if urlparse(self.page.url).path.rstrip("/") != f"/direct/t/{conversation}":
