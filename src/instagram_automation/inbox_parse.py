@@ -142,7 +142,9 @@ def conversation(thread: dict, owner: dict) -> dict:
     me = viewer_id(thread)
     others = [p for p in map(person, filter(None, thread.get("users") or [])) if p["id"] != me]
     others = others or [{"id": me, **owner}]  # a chat with oneself
+    # In the list Instagram does not say which admin line is a reaction, so none of them stands for the last message.
+    written = [{"node": raw} for raw in nodes(thread.get("slide_messages")) if not admin(raw)]
     return {"id": str(thread.get("thread_key") or ""), "title": thread.get("thread_title") or ", ".join(p["name"] for p in others), "group": bool(thread.get("is_group")),
             "participants": others, "unread": unread(thread, me), "can_reply": can_reply(thread),
             "folder": {"PENDING": "requests", "SPAM": "spam"}.get(thread.get("system_folder"), "inbox"),
-            "updated_at": iso(number(thread.get("last_activity_timestamp_ms"))), "last_message": next(iter(messages(thread, owner)), None)}
+            "updated_at": iso(number(thread.get("last_activity_timestamp_ms"))), "last_message": next(iter(messages(thread, owner, {"edges": written})), None)}

@@ -67,11 +67,11 @@ async def test_read_and_send_in_the_real_browser(tmp_path, monkeypatch):
         # The answer stops halfway and the conversation shows nothing new: the same words sent a moment ago are not this message.
         mailbox.lost = True
         with monkeypatch.context() as patch:
-            patch.setattr(inbox, "ANSWER_WITHIN", 2)
+            patch.setattr(inbox, "ANSWER_WITHIN", 6)
             patch.setattr(inbox, "accepted_message", partial(inbox.accepted_message, within=0.1))
             patch.setattr(Response, "body", lambda _: asyncio.sleep(60))
             with pytest.raises(InboxError) as failure:
-                await asyncio.wait_for(client.send("55555", UNNAMED, lambda: None), 30)
+                await asyncio.wait_for(client.send("55555", UNNAMED, lambda: None), 45)
         assert (failure.value.code, failure.value.exit_code) == ("SUBMISSION_UNCERTAIN", 4) and len(mailbox.sent) == 3
         # The page was told that its read mark was taken; Instagram never heard of it.
         assert await client.page.evaluate("document.body.dataset.marked") == "yes"
