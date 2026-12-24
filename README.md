@@ -1,26 +1,116 @@
 # instagram-automation
 
-`igpub` is a reusable CLI for Reels, photos, and ordered image carousels through a private persistent Camoufox profile. Callers own scheduling and queues. The `(account, request_id)` journal prevents a second Share after confirmed or ambiguous submission.
+Read and answer Instagram direct messages, and publish Reels, photos and carousels, from your own account: from the command line, or through a small local HTTP API.
+It drives Instagram's own web page in [Camoufox](https://github.com/daijro/camoufox), so it needs no API key.
+
+| Command | What it does |
+|---|---|
+| `instagram-automation` | Direct messages: list conversations, read, send, and a local HTTP service with new-message events |
+| `igpub` | Publishing: Reels, photos and ordered image carousels, each request at most once |
+
+> **Know the risk.** Instagram's rules restrict automated access. Instagram may ask for a verification, limit the account or suspend it. Use this only for your own account and at a human pace. It is not a tool for mass outreach: an account sends at most 40 direct messages a day unless you change that.
+
+## Install
+
+Needs Python 3.12 or 3.13 and [uv](https://docs.astral.sh/uv/getting-started/installation/). macOS or Linux.
+
+```sh
+git clone https://github.com/suenot/instagram-automation
+cd instagram-automation
+uv sync --locked
+uv run python -m camoufox fetch
+uv run instagram-automation --version
+```
+
+Publishing Reels also needs `ffmpeg`: `ffprobe` inspects the file. On Debian or Ubuntu the browser needs `sudo apt-get install ffmpeg xvfb libgtk-3-0 libdbus-glib-1-2 libasound2`.
+
+Dependencies are pinned in `pyproject.toml` and `uv.lock`: Camoufox 0.5.7 with its paired browser 156.0.1-beta.34, Playwright 1.60.0, [inbox-automation](https://github.com/suenot/inbox-automation) 0.1.0 and [metadata-automation](https://github.com/suenot/metadata-automation) 0.2.0. `CAMOUFOX_EXECUTABLE_PATH` selects an already installed paired browser.
+
+The two commands keep separate browser profiles, so sign in once for each one you use.
+
+## Direct messages
+
+### Sign in
+
+```sh
+uv run instagram-automation login --account main
+```
+
+A browser window opens. Sign in there; the window closes by itself. The password goes only to Instagram's page.
+
+### Command line
+
+Every command prints one line of JSON to stdout; diagnostics go to stderr.
+
+```sh
+instagram-automation accounts
+instagram-automation conversations --account main --limit 20
+instagram-automation messages --account main --conversation 1234567890 --limit 20 [--before MESSAGE_ID]
+instagram-automation send --account main --conversation 1234567890 --request-id hello-1 --text "Hello" [--dry-run]
+instagram-automation status --account main --request-id hello-1
+instagram-automation logout --account main
+```
+
+| Exit code | Meaning |
+|---|---|
+| 0 | Done |
+| 2 | Wrong input, or a sign-in is needed |
+| 3 | Failed before anything was sent |
+| 4 | The click on Send happened, but Instagram did not confirm it. Look at the conversation; the same request is never sent again |
+
+A `--request-id` names one message. Repeating the command returns the first result and does not send twice. `--dry-run` types the message, checks it, clears the field and does not click Send.
+
+Reading does not mark a conversation as read. Sending opens the conversation, and the read mark its page asks for is held back too.
+
+### Local service
+
+```sh
+INSTAGRAM_AUTOMATION_TOKEN=<at least 24 characters> instagram-automation serve --port 8799
+```
+
+The service keeps one headless browser open per account and listens on 127.0.0.1 only. Every request needs `Authorization: Bearer <token>`.
+
+| Request | Answer |
+|---|---|
+| `GET /health` | `{status, version, core}` |
+| `GET /accounts` | `{accounts: [{account, name, handle, status, error}]}`; status is `signing_in`, `starting`, `ready`, `signed_out` or `error` |
+| `POST /accounts` | Opens a sign-in window for a new account: `202 {account, status}` |
+| `POST /accounts/{account}/login` | Opens a sign-in window for an account that was signed out |
+| `DELETE /accounts/{account}` | Deletes the session from this computer |
+| `GET /accounts/{account}/conversations?limit=20` | `{conversations: [...]}`, latest first |
+| `GET /accounts/{account}/conversations/{id}/messages?limit=20&before=MESSAGE_ID` | `{messages: [...]}`, newest first |
+| `POST /accounts/{account}/conversations/{id}/messages` | Body `{text, request_id}`; answers `{status, message, error}` |
+| `GET /events?after=CURSOR&wait=25` | Waits for new messages: `{events: [{account, conversation, message}], cursor, reset}`. `reset: true` means events may have been missed, so read the conversations again |
+
+Errors are `{error: {code, message}}`. New messages are noticed by looking at the open page, which Instagram updates itself; the conversations are asked for when the page changes, and otherwise every ten minutes.
+
+[linkedin-automation](https://github.com/suenot/linkedin-automation) and [x-automation](https://github.com/suenot/x-automation) serve the same API for LinkedIn and X.
+
+### Settings
+
+| Variable | Default | |
+|---|---|---|
+| `INSTAGRAM_AUTOMATION_STATE_DIR` | `~/.local/state/instagram-automation` | Browser profiles and the send journal, readable only by you |
+| `INSTAGRAM_AUTOMATION_DAILY_SENDS` | `40` | Messages an account may send in 24 hours |
+| `INSTAGRAM_AUTOMATION_TOKEN` | | Secret for `serve` |
+
+The journal keeps a digest of each message, not its text.
+
+### Limits
+
+Checked on the live site with an empty inbox: signing in with a saved session, asking for the conversations, and typing a message without sending it. Reading real conversations and sending were so far checked only in the real browser against an invented page built like Instagram's.
+
+Text messages of up to 1000 characters in existing conversations. A long message takes about a minute, because it is typed key by key. Attachments are listed by kind; they are not downloaded or sent. Accept a message request on Instagram before answering it. A professional account shows its Primary folder.
+
+## Publishing
+
+`igpub` publishes Reels, photos and ordered image carousels. Callers own scheduling and queues. The `(account, request_id)` journal prevents a second Share after a confirmed or ambiguous submission.
 
 **Status:** the [Key West Reel](https://www.instagram.com/reel/DeNTjGsu_d6/) was published through one CLI Share on 2026-10-08, using the original 1080×1920 MP4, exact metadata caption, custom cover, Public account and AI label. Its successful `configure_to_clips` response identified the new shortcode with the matching author/caption/video object. The request was reconciled after inspecting that exact video and fixing verification of Instagram's new Reels viewer redirect and nested caption author. Journal status is `published`; no second Share occurred. A fresh cookie-free Camoufox also verified the exact author/caption and playable vertical video. Photo/carousel live preparation, default browser fetch/cache and target Linux acceptance remain unverified.
 
-Version `0.2.1` is defined in `pyproject.toml`. Changes are recorded in `CHANGELOG.md`. The reviewed Instagram plan and shared publishing contract define release gates.
-
-## Installation and login
-
-Requires Python 3.12/3.13, [uv](https://docs.astral.sh/uv/getting-started/installation/), the pinned [metadata-automation](https://github.com/suenot/metadata-automation) dependency, and ffmpeg (`ffprobe`) for Reels.
+### Bind an account
 
 ```sh
-# macOS
-brew install uv ffmpeg
-uv sync --locked
-uv run camoufox fetch
-
-# Debian/Ubuntu: install uv using its documented installer, then:
-sudo apt-get install ffmpeg xvfb libgtk-3-0 libdbus-glib-1-2 libasound2
-uv sync --locked
-uv run camoufox fetch
-
 uv run igpub login --account caribbean --state-dir "$PWD/.local/igpub"
 # Or transfer the existing login while Firefox is closed (no interactive prompt):
 uv run igpub login --account caribbean --state-dir "$PWD/.local/igpub" \
@@ -28,15 +118,13 @@ uv run igpub login --account caribbean --state-dir "$PWD/.local/igpub" \
 uv run igpub accounts list --state-dir "$PWD/.local/igpub"
 ```
 
-Dependencies are locked: Camoufox `0.5.7`, Playwright `1.60.0`, and metadata-automation `0.2.0` at commit `994ecce4c904c9c1a7f5de9086ef2a9785c25efa`. Record and test the downloaded browser version with this Python dependency pair on each target OS before release. [Camoufox usage](https://camoufox.com/python/usage/) documents persistent contexts and Linux virtual display mode; controls use [Playwright locators](https://playwright.dev/python/docs/locators).
-
 The macOS controlled smoke used the already installed paired `official/156.0.1-beta.34` executable, pinned fpgen model verified by Camoufox's own hashes, and fresh temporary profiles. Set `CAMOUFOX_EXECUTABLE_PATH` to select an already installed paired executable explicitly. This validates the wrapper, controlled fixtures and the live macOS Reel pre-submit checks. Default fetch/cache selection and Linux still need their own checks.
 
 This campaign binds login to `@caribbeanawesome`, displayed as `Caribbean Awesome`. `--import-firefox` reads a consistent, read-only SQLite snapshot in memory and imports only live `instagram.com` cookies, preserving domain/host-only scope, path, expiry, Secure, HttpOnly and supported SameSite values. Container and partitioned cookies are skipped. Unknown Firefox schemas fail closed. Imported cookies are never printed or exported. Import requires an unused Camoufox profile; identity/import failure clears cookies and removes that new profile. Existing profiles and the journal are preserved by refusing an import over them. Subsequent publication uses the saved Camoufox session without rereading Firefox. A fresh login or 2FA needs a visible window and interactive terminal; an authorized cookie import is noninteractive. The own sidebar Profile navigation (excluding feed avatar links), Edit profile control, profile username and display name, and final editor author must be verified; missing/ambiguous controls and security challenges stop before Share. An alias cannot be rebound or duplicated for the same profile. A session expiration requires visible `login` again.
 
 Use the same absolute `--state-dir` on every call, or set `IGPUB_STATE_DIR`. Default: `.local/igpub` in the caller's current directory. Profiles, stable fingerprint JSON, SQLite journal, uploads, and screenshots remain private local files excluded from Git. Directories use `0700`, files `0600`, and the process uses a restrictive umask. Credentials, DOM, and captions are not written to ordinary logs. Manually clear obsolete `requests/*/*/diagnostics` and `ui-input` under the state directory; preserve profiles and journal for retries.
 
-## Publishing
+### Publish
 
 ```sh
 uv run igpub publish --account caribbean --request-id campaign-2026-10-06-001 \
@@ -81,7 +169,7 @@ uv run igpub accept-ui --account caribbean --video /absolute/path/reel.mp4 \
 
 It returns `status=accepted`, `audience=public`, `submitted=false` and a private `accepted-editor.png` only after all checks pass. A successful acceptance does not establish a publication or its resulting URL. Run it with the complete release media; small clips are useful only for control discovery.
 
-## Results and retries
+### Results and retries
 
 Every command, including help and argument errors, emits one JSON object on one stdout line. Library output and prompts go to stderr. Publication/status include `platform`, `account`, `request_id`, `status`, `post_url`, and `error`.
 
@@ -127,14 +215,24 @@ completed = subprocess.run([
 result = json.loads(completed.stdout)
 ```
 
-## Debug form and verification
+### Debug form
 
 ```sh
 uv run igpub debug-ui --state-dir "$PWD/.local/igpub" --port 8765
-uv run playwright install chromium --only-shell
-uv run pytest -q
 ```
 
 The loopback form chooses a saved account, format, ordered local files, and caption or metadata file. It shows a generated request ID before submitting and calls the same handler/journal/lock as CLI. JSON results and the request's last screenshot are displayed without arbitrary file access. Uploads are limited to 64 MiB including JSON encoding; larger files use CLI. Host and same-origin JSON checks reject cross-site submission and DNS rebinding. The server binds only `127.0.0.1`; Ctrl+C stops it.
+
+## Development
+
+```sh
+uv run playwright install chromium --only-shell   # for the publisher's controlled browser tests
+uv run pytest -q
+INSTAGRAM_AUTOMATION_BROWSER_TESTS=1 uv run pytest -q tests/test_inbox_browser.py   # messages, in the real browser against an invented page
+```
+
+The sign-in window, send journal, HTTP service and command line of `instagram-automation` come from [inbox-automation](https://github.com/suenot/inbox-automation), the core shared with the packages of other networks. This repository holds what is Instagram's own: `inbox.py` (the client) and `inbox_parse.py` (the shape of its answers).
+
+### What was verified for publishing
 
 Local checks cover JSON, metadata schema, captions, snapshots, carousel order, process locks, alias collisions, conflicts, cover/AI fingerprints, DNS/connect deadlines, retries, crash recovery, cached outcomes, and one Share. Controlled headless browser DOM checks exercise square-crop rejection using a real 9:16 MP4, explicit 9:16 geometry, cover bytes, real AI states, exact author caption extraction and image type/count/order. The same fixtures can use the real Camoufox wrapper by setting `IGPUB_TEST_CAMOUFOX=1` and `CAMOUFOX_EXECUTABLE_PATH`; no Instagram session is used. Live macOS Reel acceptance verified the account, Public setting, explicit crop, exact cover bytes, exact multiline caption, AI state and enabled Share with complete release media. Guest post verification passed for the existing campaign Reel without cookies. Remaining gates: default macOS fetch/cache selection and target Linux runtime; live photo/carousel preparation and numbered carousel controls; future UI revisions of the observed Share and configure-response flow. The Key West CLI Share, same-request reconciliation and exact video/caption checks passed on macOS. Four focused Camoufox fixtures cover nested author links, ambiguous same-author comments, same-shortcode viewer redirects and rejection of another shortcode.

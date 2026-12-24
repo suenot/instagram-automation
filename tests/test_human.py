@@ -91,6 +91,35 @@ def test_a_person_types_what_they_know_and_pastes_what_they_composed():
     assert not human.would_type("Caribbean \U0001F334")
 
 
+class Typed:
+    """A page that writes down the keys and adds up the pauses."""
+
+    def __init__(self):
+        self.keyboard, self.keys, self.waited = self, [], 0
+
+    async def type(self, text):
+        self.keys.append(text)
+
+    async def press(self, key):
+        self.keys.append("\n" if key == "Shift+Enter" else f"<{key}>")
+
+    async def wait_for_timeout(self, pause):
+        self.waited += pause
+
+
+async def test_a_message_is_typed_key_by_key_and_never_sends_itself(monkeypatch):
+    async def reached(*_):
+        pass
+
+    monkeypatch.setattr(human, "click", reached)
+    for text in ("Привет, Ann\r\n\r\nbye \U0001F334", "x" * 1000):
+        page = Typed()
+        await human.enter_message(page, None, text, random.Random(3))
+        # One piece per key: Instagram's field doubles anything longer.
+        assert page.keys == list(text.replace("\r\n", "\n"))
+        assert page.waited <= human.MESSAGE_LIMIT_MS + max(human.SETTLE_MS)
+
+
 def test_clipboard_round_trip_and_restore():
     if not human.clipboard_tools():
         return  # no clipboard on this platform; enter_text falls back to typing
