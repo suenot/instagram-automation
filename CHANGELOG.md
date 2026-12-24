@@ -4,6 +4,15 @@ All notable changes to this project are documented here. The format follows Keep
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-24
+
+### Fixed
+
+- When Instagram accepts a direct message but does not name it in its answer, the id now comes from the conversation itself. Before, it was made up from the clock, so the same message could appear twice in an inbox application. If the conversation does not show the message either, the command ends with exit code 4.
+- An answer from Instagram that stops halfway no longer holds the account: after 20 seconds it is given up. After a send the command then ends with exit code 4, unless the conversation shows the message.
+- Ctrl+C during `send`: once the message may have left, the exit code is 4. Before, it was 3, which means that nothing was sent.
+- The README says when a repeated `--request-id` is tried again, and its commands work as written after `uv sync`.
+
 ## [0.3.0] - 2026-12-24
 
 ### Added

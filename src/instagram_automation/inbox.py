@@ -15,7 +15,7 @@ from urllib.parse import parse_qsl, urlencode, urlparse
 from inbox_automation import Client, InboxError, Network, before_time, page_size
 from inbox_automation.browser import one
 from inbox_automation.cli import main as run
-from inbox_automation.client import PAGE
+from inbox_automation.client import PAGE, accepted_message
 
 from . import human
 from . import inbox_parse as parse
@@ -42,18 +42,19 @@ SETTINGS = {
 }
 SETTINGS[OLDER_PROFESSIONAL] = SETTINGS[OLDER]
 NOT_SIGNED_IN, SLOW_DOWN = {1357001}, {1675004, 1390008}
+ANSWER_WITHIN = 20  # seconds for one whole answer
 
-FETCH = """async ([url, headers, body]) => {
-  const answer = await fetch(url, {method: 'POST', headers, body, credentials: 'include'});
+FETCH = """async ([url, headers, body, limit]) => {
+  const answer = await fetch(url, {method: 'POST', headers, body, credentials: 'include', signal: AbortSignal.timeout(limit)});
   return [answer.status, answer.url, await answer.text()];
 }"""
-QUERY_IDS = """async (names) => {
+QUERY_IDS = """async ([names, limit]) => {
   const urls = new Set([...document.querySelectorAll('script[src]')].map(e => e.src));
   for (const e of performance.getEntriesByType('resource')) if (/\\.js(\\?|$)/.test(e.name)) urls.add(e.name);
   const found = {};
   await Promise.all([...urls].filter(u => /cdninstagram|fbcdn|instagram\\.com/.test(u)).map(async u => {
     let text = '';
-    try { text = await (await fetch(u)).text(); } catch { return; }
+    try { text = await (await fetch(u, {signal: AbortSignal.timeout(limit)})).text(); } catch { return; }
     for (const name of names) {
       const id = text.match(new RegExp('__d\\\\("' + name + '_instagramRelayOperation",\\\\[\\\\],[^"]*"(\\\\d+)"'));
       if (id) found[name] = id[1];
@@ -193,7 +194,7 @@ class Instagram(Client):
         """One of the page's own queries, with the page's own form."""
         await self._learned()
         if query not in self.ids:
-            self.ids |= await self.page.evaluate(QUERY_IDS, list(SETTINGS))
+            self.ids |= await self.page.evaluate(QUERY_IDS, [list(SETTINGS), ANSWER_WITHIN * 1000])
             if query not in self.ids:
                 raise InboxError("PAGE_CHANGED", "Instagram changed its message requests; update instagram-automation.", 3)
         if query == LIST:
@@ -201,7 +202,7 @@ class Instagram(Client):
         else:
             variables = {f"__relay_internal__pv__{k}relayprovider": v for k, v in SETTINGS[query].items()} | values
         form = self.form | {"fb_api_req_friendly_name": query, "variables": json.dumps(variables, separators=(",", ":")), "doc_id": self.ids[query]}
-        status, url, body = await self.page.evaluate(FETCH, [ORIGIN + GRAPHQL, self.headers | {"x-fb-friendly-name": query}, urlencode(form)])
+        status, url, body = await self.page.evaluate(FETCH, [ORIGIN + GRAPHQL, self.headers | {"x-fb-friendly-name": query}, urlencode(form), ANSWER_WITHIN * 1000])
         if status == 429:
             raise InboxError("RATE_LIMITED", "Instagram asks to slow down; try again later.", 3)
         if "checkpoint_required" in body[:2000] or "challenge_required" in body[:2000]:
@@ -296,6 +297,7 @@ class Instagram(Client):
                 raise InboxError("TEXT_MISMATCH", "The message field does not hold the requested text.", 3)
             # The button is there only while the field holds something to send.
             button = await one(self.page.locator('[role="button"][aria-label="Send"], [role="button"][aria-label="Отправить"]'), "the Send button")
+            known = {item["id"] for item in await self.messages(conversation)} if before_send else set()
             self._same(conversation)
         except BaseException:
             await self._clear(editor)
@@ -304,22 +306,25 @@ class Instagram(Client):
             await self._clear(editor)
             return None
         async with self.page.expect_response(lambda r: called(r.request) == SEND, timeout=self.timeout * 1000) as answer:
+            clicked = int(time.time() * 1000)
             before_send()
             await button.click()
         response = await answer.value
         if response.status >= 400:
             raise InboxError("SEND_REJECTED", f"Instagram answered the send with status {response.status}; look at the conversation.", 4)
         try:
-            payload = decoded((await response.body()).decode())
+            payload = decoded((await asyncio.wait_for(response.body(), ANSWER_WITHIN)).decode())
         except Exception:
             payload = {}
         error = refused(payload, 4)
         if error:
             raise error if error.code == "RATE_LIMITED" else InboxError("SEND_REJECTED", f"{error} Look at the conversation.", 4)
         sent = (payload.get("data") or {}).get("xig_direct_text_send_with_slide_messaging_response") or {}
-        moment = parse.number(sent.get("timestamp_ms"))
-        # Accepted, but in an unknown form: the id is missing, the message is not.
-        return {"id": f"{moment or int(time.time() * 1000)}.{sent.get('id') or sent.get('message_id') or ''}", "created_at": parse.iso(moment)}
+        moment, name = parse.number(sent.get("timestamp_ms")), sent.get("id") or sent.get("message_id")
+        if moment and name:
+            return {"id": f"{moment}.{name}", "created_at": parse.iso(moment)}
+        # Accepted, but in an unknown form: the conversation itself names the message.
+        return await accepted_message(self, conversation, text, clicked, known)
 
     def _same(self, conversation):
         if urlparse(self.page.url).path.rstrip("/") != f"/direct/t/{conversation}":

@@ -1,9 +1,11 @@
 """An invented Instagram mailbox: its answers in the shape the real page receives, a fake page and a real HTML page that ask for them."""
 
 import json
+import time
 from urllib.parse import parse_qsl, urlencode
 
 URL = "https://www.instagram.com/api/graphql"
+UNNAMED = "accepted without a name"  # Instagram takes this text and does not name the message
 OWNER, ME, ANN, BOB = "17840000000000001", "100", "200", "300"
 LIST, SEND, READ = "PolarisDirectInboxQuery", "IGDirectTextSendMutation", "useIGDMarkThreadAsReadMutation"
 IDS = {name: str(9000 + n) for n, name in enumerate((
@@ -39,6 +41,7 @@ class Mailbox:
     def __init__(self, threads, professional=False):
         self.threads, self.professional, self.pinned, self.errors = threads, professional, [], None
         self.asked, self.sent = [], []
+        self.lost = False  # an unnamed message does not show up in the conversation
 
     def answer(self, body: str) -> dict:
         form = dict(parse_qsl(body, keep_blank_values=True))
@@ -48,6 +51,10 @@ class Mailbox:
             return {"data": {"x": None}, "errors": self.errors}
         if name == SEND:
             self.sent.append(values)
+            if values["text"] == UNNAMED:
+                if not self.lost:
+                    self.threads["55555"]["slide_messages"]["edges"].insert(0, {"node": raw_message(8, int(time.time() * 1000), ME, UNNAMED)})
+                return {"data": {"xig_direct_text_send_with_slide_messaging_response": {}}}
             return {"data": {"xig_direct_text_send_with_slide_messaging_response": {"message_id": "mid.$sent", "timestamp_ms": "9000", "id": "mid.$sent"}}}
         if name == READ:
             return {"data": {}}
@@ -125,9 +132,9 @@ class Page:
         if argument is None:
             return self.title
         if isinstance(argument[0], str) and argument[0].startswith("https://"):
-            url, self.headers, body = argument
+            url, self.headers, body, _ = argument
             return [self.status, url, "for (;;);" + json.dumps(self.mailbox.answer(body)) if self.status == 200 else ""]
-        return {n: self.scripts[n] for n in argument if n in self.scripts}
+        return {n: self.scripts[n] for n in argument[0] if n in self.scripts}
 
 
 class Context:
