@@ -24,7 +24,7 @@ uv run instagram-automation --version
 
 Publishing Reels also needs `ffmpeg`: `ffprobe` inspects the file. On Debian or Ubuntu the browser needs `sudo apt-get install ffmpeg xvfb libgtk-3-0 libdbus-glib-1-2 libasound2`.
 
-Dependencies are pinned in `pyproject.toml` and `uv.lock`: Camoufox 0.5.7 with its paired browser 156.0.1-beta.34, Playwright 1.60.0, [inbox-automation](https://github.com/suenot/inbox-automation) 0.1.0 and [metadata-automation](https://github.com/suenot/metadata-automation) 0.2.0. `CAMOUFOX_EXECUTABLE_PATH` selects an already installed paired browser.
+Dependencies are pinned in `pyproject.toml` and `uv.lock`: Camoufox 0.5.7 with its paired browser 156.0.1-beta.34, Playwright 1.60.0, [inbox-automation](https://github.com/suenot/inbox-automation) 0.2.0 and [metadata-automation](https://github.com/suenot/metadata-automation) 0.2.0. `CAMOUFOX_EXECUTABLE_PATH` selects an already installed paired browser.
 
 The two commands keep separate browser profiles, so sign in once for each one you use.
 
@@ -43,12 +43,12 @@ A browser window opens. Sign in there; the window closes by itself. The password
 Every command prints one line of JSON to stdout; diagnostics go to stderr.
 
 ```sh
-instagram-automation accounts
-instagram-automation conversations --account main --limit 20
-instagram-automation messages --account main --conversation 1234567890 --limit 20 [--before MESSAGE_ID]
-instagram-automation send --account main --conversation 1234567890 --request-id hello-1 --text "Hello" [--dry-run]
-instagram-automation status --account main --request-id hello-1
-instagram-automation logout --account main
+uv run instagram-automation accounts
+uv run instagram-automation conversations --account main --limit 20
+uv run instagram-automation messages --account main --conversation 1234567890 --limit 20 [--before MESSAGE_ID]
+uv run instagram-automation send --account main --conversation 1234567890 --request-id hello-1 --text "Hello" [--dry-run]
+uv run instagram-automation status --account main --request-id hello-1
+uv run instagram-automation logout --account main
 ```
 
 | Exit code | Meaning |
@@ -58,14 +58,14 @@ instagram-automation logout --account main
 | 3 | Failed before anything was sent |
 | 4 | The click on Send happened, but Instagram did not confirm it. Look at the conversation; the same request is never sent again |
 
-A `--request-id` names one message. Repeating the command returns the first result and does not send twice. `--dry-run` types the message, checks it, clears the field and does not click Send.
+A `--request-id` names one message. Once the message has left, repeating the command returns the first result and does not send twice; a request that failed before that (exit code 3) is tried again. `--dry-run` types the message, checks it, clears the field and does not click Send.
 
 Reading does not mark a conversation as read. Sending opens the conversation, and the read mark its page asks for is held back too.
 
 ### Local service
 
 ```sh
-INSTAGRAM_AUTOMATION_TOKEN=<at least 24 characters> instagram-automation serve --port 8799
+INSTAGRAM_AUTOMATION_TOKEN=<at least 24 characters> uv run instagram-automation serve --port 8799
 ```
 
 The service keeps one headless browser open per account and listens on 127.0.0.1 only. Every request needs `Authorization: Bearer <token>`.
