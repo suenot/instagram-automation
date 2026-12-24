@@ -9,7 +9,7 @@ All notable changes to this project are documented here. The format follows Keep
 ### Fixed
 
 - Deleting one of the newest conversations no longer reports an old one as new.
-- On a busy account, more than 20 conversations with news at one look are all reported. Before, the rest went by without an event.
+- On a busy account, up to 100 conversations with news at one look are reported. Before, it was 20, and the rest went by without an event.
 - When a message left and the journal could not be written after that (a full disk), `send` ends with exit code 4 (`SUBMISSION_UNCERTAIN`). Before, it was 3, which means that nothing was sent.
 
 ### Changed
