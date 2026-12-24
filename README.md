@@ -24,7 +24,7 @@ uv run instagram-automation --version
 
 Publishing Reels also needs `ffmpeg`: `ffprobe` inspects the file. On Debian or Ubuntu the browser needs `sudo apt-get install ffmpeg xvfb libgtk-3-0 libdbus-glib-1-2 libasound2`.
 
-Dependencies are pinned in `pyproject.toml` and `uv.lock`: Camoufox 0.5.7 with its paired browser 156.0.1-beta.34, Playwright 1.60.0, [inbox-automation](https://github.com/suenot/inbox-automation) 0.3.3 and [metadata-automation](https://github.com/suenot/metadata-automation) 0.2.0. `CAMOUFOX_EXECUTABLE_PATH` selects an already installed paired browser.
+Dependencies are pinned in `pyproject.toml` and `uv.lock`: Camoufox 0.5.7 with its paired browser 156.0.1-beta.34, Playwright 1.60.0, [inbox-automation](https://github.com/suenot/inbox-automation) 0.3.4 and [metadata-automation](https://github.com/suenot/metadata-automation) 0.2.0. `CAMOUFOX_EXECUTABLE_PATH` selects an already installed paired browser.
 
 The two commands keep separate browser profiles, so sign in once for each one you use.
 
@@ -56,7 +56,7 @@ uv run instagram-automation logout --account main
 | 0 | Done |
 | 2 | Wrong input, or a sign-in is needed |
 | 3 | Failed before anything was sent |
-| 4 | The click on Send happened, but Instagram did not confirm it. Look at the conversation; the same request is never sent again |
+| 4 | The click on Send happened, but Instagram did not confirm it or the result could not be saved. Look at the conversation; the same request is never sent again |
 
 `messages --before MESSAGE_ID` reads the messages before that one.
 
