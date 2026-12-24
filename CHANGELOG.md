@@ -4,14 +4,18 @@ All notable changes to this project are documented here. The format follows Keep
 
 ## [Unreleased]
 
-### Fixed
-
-- Type the caption at a pace a hand produces, in both editors. The Lexical path used `press_sequentially(delay=5)`, a metronome, and the plain path used `fill`, which hands the field its whole value with no keystroke behind it.
+## [0.3.0] - 2026-12-24
 
 ### Added
 
+- Direct messages. The new command `instagram-automation` signs in, lists conversations, reads and sends messages, and serves them to an inbox application over a local HTTP API with new-message events. It is built on [inbox-automation](https://github.com/suenot/inbox-automation), the core shared with linkedin-automation and x-automation, so the API is the same. Reading does not mark a conversation as read. Not yet checked with real conversations or a real send; see Limits in the README.
+- `human.enter_message`: types a chat message key by key, with Shift+Enter between lines. Instagram's field doubles a text that arrives in one piece.
 - `human` module for input that leaves the trace a person leaves: an eased approach to a control, a pause before pressing, typing with a varying interval, insertion for what a keyboard cannot produce, and a real clipboard paste. The paste is the default for text a person would not retype from memory (long, multi-line or outside ASCII), because nobody composes a caption in an upload form; short single-line ASCII is typed. `allow_clipboard=False` turns the paste off. The clipboard is global, so it is re-read immediately before the paste key and the paste is abandoned if it is no longer ours. Kept in step with the copies in the other publishers, which are standalone repositories sharing no package. The measurements behind it are in `docs-site/@docs/guides/what-a-page-sees-when-we-type.md`.
 - Test that fails the build if any module in the package dispatches a browser event or puts text in without keystrokes through `execCommand`, `fill`, `insert_text` or `press_sequentially`.
+
+### Fixed
+
+- Type the caption at a pace a hand produces, in both editors. The Lexical path used `press_sequentially(delay=5)`, a metronome, and the plain path used `fill`, which hands the field its whole value with no keystroke behind it.
 
 ## [0.2.1] - 2026-10-08
 
