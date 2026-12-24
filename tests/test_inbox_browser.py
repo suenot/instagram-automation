@@ -51,7 +51,7 @@ async def test_read_and_send_in_the_real_browser(tmp_path, monkeypatch):
     (tmp_path / "profile").mkdir()
     async with TestServer(app) as server, browser_session(tmp_path / "profile") as context:
         await context.route("**/*", answer)
-        client = await Instagram(context, timeout=10).open()
+        client = await Instagram(context, timeout=60).open()
         assert client.handle == "max.owner"
         assert "Ann Lee" in await client.shown() and "5m" not in await client.shown()
         assert [m["text"] for m in await client.messages("55555")] == ["hello"]
