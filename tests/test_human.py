@@ -1,7 +1,12 @@
 import ast
+import os
 import pathlib
 import random
+import shutil
 import statistics
+import sys
+
+import pytest
 
 from instagram_automation import human
 
@@ -121,8 +126,9 @@ async def test_a_message_is_typed_key_by_key_and_never_sends_itself(monkeypatch)
 
 
 def test_clipboard_round_trip_and_restore():
-    if not human.clipboard_tools():
-        return  # no clipboard on this platform; enter_text falls back to typing
+    tools = human.clipboard_tools()
+    if not tools or not all(shutil.which(tool[0]) for tool in tools) or (sys.platform.startswith("linux") and not os.environ.get("WAYLAND_DISPLAY")):
+        pytest.skip("no clipboard here; enter_text falls back to typing")
     before = human.read_clipboard()
     assert human.write_clipboard("caribbean awesome probe")
     assert human.read_clipboard() == "caribbean awesome probe"

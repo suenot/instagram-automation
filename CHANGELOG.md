@@ -4,6 +4,19 @@ All notable changes to this project are documented here. The format follows Keep
 
 ## [Unreleased]
 
+## [0.3.3] - 2026-12-25
+
+### Fixed
+
+- One conversation that cannot be read no longer drops the events of all those after it. The service opens the mailbox again and repeats the read; if it fails again, only the newest message of that conversation is reported.
+- Deleting one of the newest conversations no longer reports an old one as new.
+- On a busy account, up to 100 conversations with news at one look are reported. Before, it was 20, and the rest went by without an event.
+- When a message left and the journal could not be written after that (a full disk), `send` ends with exit code 4 (`SUBMISSION_UNCERTAIN`). Before, it was 3, which means that nothing was sent.
+
+### Changed
+
+- The shared core is inbox-automation 0.3.4. The README says that Linux also needs `xvfb`.
+
 ## [0.3.2] - 2026-12-24
 
 ### Fixed
