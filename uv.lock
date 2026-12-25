@@ -418,8 +418,8 @@ wheels = [
 
 [[package]]
 name = "inbox-automation"
-version = "0.3.4"
-source = { git = "https://github.com/suenot/inbox-automation?rev=v0.3.4#17d4d33a57e0d5c8f5498ce38b9cd2cbfae71598" }
+version = "0.4.0"
+source = { git = "https://github.com/suenot/inbox-automation?rev=v0.4.0#757253cad38f5b268e0891fc0558020db40c8e70" }
 dependencies = [
     { name = "aiohttp" },
     { name = "camoufox" },
@@ -467,7 +467,7 @@ wheels = [
 
 [[package]]
 name = "instagram-automation"
-version = "0.3.3"
+version = "0.4.0"
 source = { editable = "." }
 dependencies = [
     { name = "camoufox" },
@@ -486,7 +486,7 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "camoufox", specifier = "==0.5.7" },
-    { name = "inbox-automation", git = "https://github.com/suenot/inbox-automation?rev=v0.3.4" },
+    { name = "inbox-automation", git = "https://github.com/suenot/inbox-automation?rev=v0.4.0" },
     { name = "metadata-automation", git = "https://github.com/suenot/metadata-automation.git?rev=994ecce4c904c9c1a7f5de9086ef2a9785c25efa" },
     { name = "pillow", specifier = "==11.3.0" },
     { name = "playwright", specifier = "==1.60.0" },

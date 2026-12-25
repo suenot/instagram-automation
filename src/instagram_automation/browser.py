@@ -7,7 +7,7 @@ advertised as end-to-end tested. Missing or ambiguous controls fail closed.
 import asyncio
 import base64
 import hashlib
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, contextmanager
 import os
 import json
 from pathlib import Path
@@ -15,7 +15,10 @@ import re
 import sys
 from urllib.parse import urljoin, urlsplit
 
+from inbox_automation import InboxError
+
 from . import human
+from .editor import CAPTION_LABEL, EDIT, lexical_text, next_step, open_new_post, show_whole, some, until
 from .errors import PublishError
 from .state import private_dir
 
@@ -23,7 +26,6 @@ HOME = "https://www.instagram.com/"
 EXPECTED_HANDLE = "caribbeanawesome"
 EXPECTED_DISPLAY_NAME = "Caribbean Awesome"
 POST_PATH = re.compile(r"^/(reel|p)/([A-Za-z0-9_-]+)/?$")
-CAPTION_LABEL = re.compile(r"^(Write a caption\.\.\.|Add a caption(?:\.\.\.)?|Description)$")
 
 
 @asynccontextmanager
@@ -63,6 +65,14 @@ async def one(locator, description):
     if count != 1:
         raise PublishError("UI_CHANGED", f"Cannot uniquely locate {description}; found {count} controls.", 3)
     return locator
+
+
+@contextmanager
+def editor_errors():
+    try:
+        yield
+    except InboxError as error:
+        raise PublishError(error.code, str(error), error.exit_code) from error
 
 
 def post_url(value):
@@ -193,12 +203,8 @@ class InstagramEditor:
         await verify_account(self.context, account)
         await verify_public_account(self.context)
         self.page = await self.context.new_page()
-        await self.page.goto(HOME, wait_until="domcontentloaded")
-        create = self.page.get_by_role("link", name=re.compile(r"^(Create|New post)$")).or_(
-            self.page.get_by_role("button", name=re.compile(r"^(Create|New post)$"))).filter(visible=True)
-        await create.first.wait_for(state="visible", timeout=30000)
-        await (await one(create, "Create navigation")).click()
-        await self.page.get_by_role("dialog").wait_for(state="visible", timeout=30000)
+        with editor_errors():
+            await open_new_post(self.page, 30)
 
     async def caption_editor(self):
         dialog = await one(self.page.get_by_role("dialog").filter(visible=True), "post editor dialog")
@@ -349,12 +355,7 @@ class InstagramEditor:
         editor = await self.caption_editor()
         tag = await editor.evaluate("element => element.tagName.toLowerCase()")
         if await editor.get_attribute("data-lexical-editor") == "true":
-            return await editor.locator(":scope > p").evaluate_all(r"""paragraphs => {
-                const text=node => node.nodeType===Node.TEXT_NODE ? node.nodeValue :
-                    node.nodeName==='BR' ? '\n' : Array.from(node.childNodes).map(text).join('');
-                return paragraphs.map(paragraph => paragraph.children.length===1 &&
-                    paragraph.firstElementChild.tagName==='BR' ? '' : text(paragraph)).join('\n');
-            }""")
+            return await lexical_text(editor)
         return await editor.input_value() if tag in {"textarea", "input"} else await editor.inner_text()
 
     async def fill_caption(self, caption):
@@ -413,16 +414,16 @@ class InstagramEditor:
                 await (await one(dialog.get_by_role("button", name="OK", exact=True), "Reels information acknowledgment")).click()
             await crop.first.wait_for(state="visible", timeout=30000)
             await self.select_crop(dialog)
-        # Crop and Edit each have an unambiguous Next action. Never bypass an unknown step.
-        for _ in range(3):
-            editor = dialog.get_by_role("textbox", name=CAPTION_LABEL)
-            next_button = dialog.get_by_role("button", name="Next", exact=True).filter(visible=True)
-            await editor.or_(next_button).first.wait_for(state="visible", timeout=30000)
-            if await editor.count() == 1:
-                break
-            if cover and await dialog.get_by_text("Cover photo", exact=True).count() == 1:
+        else:  # Instagram shows photos as squares unless told otherwise
+            with editor_errors():
+                await show_whole(self.page, 30)
+        with editor_errors():
+            await next_step(self.page, self.page.locator(EDIT).filter(visible=True), 30)
+            if cover:
+                await until(self.page, lambda: some(dialog.get_by_text("Cover photo", exact=True)), 30,
+                            PublishError("COVER_UNVERIFIED", "The current Edit screen does not identify Cover photo.", 3))
                 await self.select_cover(dialog, cover)
-            await (await one(next_button, "Next editor step")).click()
+            await next_step(self.page, dialog.get_by_role("textbox", name=CAPTION_LABEL), 30)
         await self.fill_caption(caption)
         if kind == "reel":
             await self.vertical_preview(dialog)

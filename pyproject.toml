@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "instagram-automation"
-version = "0.3.3"
+version = "0.4.0"
 description = "Instagram from your own account: direct messages, and publishing Reels, photos and carousels"
 readme = "README.md"
 requires-python = ">=3.12,<3.14"
@@ -12,7 +12,7 @@ dependencies = [
   "camoufox==0.5.7",
   "playwright==1.60.0",
   "pillow==11.3.0",
-  "inbox-automation @ git+https://github.com/suenot/inbox-automation@v0.3.4",
+  "inbox-automation @ git+https://github.com/suenot/inbox-automation@v0.4.0",
   "metadata-automation @ git+https://github.com/suenot/metadata-automation.git@994ecce4c904c9c1a7f5de9086ef2a9785c25efa",
 ]
 

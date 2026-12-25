@@ -4,6 +4,23 @@ All notable changes to this project are documented here. The format follows Keep
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-25
+
+### Added
+
+- Posts in `instagram-automation`: a photo, a carousel of 2 to 10 photos or a video, with a caption and Instagram's AI label, from the command line (`publish`, also with `--dry-run`) and through the local service (`GET /publishing`, `POST` and `GET /accounts/{account}/posts`). One click for each request ID; a request whose outcome is unknown is never sent again. A photo that Instagram would cut is refused, and nothing is shared to Facebook. At most 5 posts a day unless `INSTAGRAM_AUTOMATION_DAILY_POSTS` says otherwise.
+
+### Fixed
+
+- `igpub` did not find the control for a new post in Instagram's present menu, where it is called "Post", and stopped before the editor opened.
+- `igpub` left on the switch that shares photos and carousels to Facebook as well, which Instagram turns on by itself. The editor no longer offers it.
+- `igpub` published photos cut to a square. They keep their own shape now, and a photo that Instagram would still cut stops before Share.
+- `igpub` could stop between two steps of the editor, when it looked for the Next button while the step was changing.
+
+### Changed
+
+- The shared core is inbox-automation 0.4.0.
+
 ## [0.3.3] - 2026-12-25
 
 ### Fixed
