@@ -8,7 +8,7 @@ from inbox_automation import InboxError
 ORIGIN = "https://www.instagram.com"
 SIGNED_OUT = re.compile(r"^/accounts/(login/?$|logout|onetap|emailsignup|signup)")
 CHALLENGE = re.compile(r"^/(challenge|checkpoint|auth_platform|consent)(/|$)|^/accounts/(login/two_|suspended|disabled)")
-NOT_NOW = re.compile(r"^(Not now|Не сейчас|Не зараз)$", re.I)
+NOT_NOW = re.compile(r"^\s*(Not now|Не сейчас|Не зараз)\s*$", re.I)
 
 
 def blocked(url: str) -> InboxError | None:

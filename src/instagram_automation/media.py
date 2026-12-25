@@ -226,23 +226,29 @@ def snapshot(source: str, destination: Path) -> str:
         raise PublishError("INVALID_MEDIA", "Media must be a readable regular local file.") from exc
 
 
+def probe_video(path: Path) -> tuple[int, int]:
+    """The width and height of an MP4 video with H.264; anything else is refused."""
+    try:
+        process = subprocess.run(["ffprobe", "-v", "error", "-show_format", "-show_streams", "-of", "json", str(path)],
+                                 capture_output=True, timeout=30, check=True)
+        data = json.loads(process.stdout)
+        video = next(stream for stream in data["streams"] if stream["codec_type"] == "video")
+        if (float(data["format"]["duration"]) <= 0 or min(video["width"], video["height"]) <= 0
+                or video.get("codec_name") != "h264" or "mp4" not in data["format"]["format_name"].split(",")):
+            raise PublishError("INVALID_MEDIA", "Reels require a valid MP4 video with H.264 video.")
+        return video["width"], video["height"]
+    except FileNotFoundError as exc:
+        raise PublishError("FFPROBE_MISSING", "Install ffmpeg (ffprobe) before publishing Reels.", 3) from exc
+    except (subprocess.SubprocessError, ValueError, KeyError, StopIteration, TypeError) as exc:
+        raise PublishError("INVALID_MEDIA", "ffprobe could not validate this Reel.") from exc
+
+
 def validate_media(path: Path, kind: str) -> str:
     if kind == "reel":
-        try:
-            process = subprocess.run(["ffprobe", "-v", "error", "-show_format", "-show_streams", "-of", "json", str(path)],
-                                     capture_output=True, timeout=30, check=True)
-            data = json.loads(process.stdout)
-            video = next(stream for stream in data["streams"] if stream["codec_type"] == "video")
-            if (float(data["format"]["duration"]) <= 0 or min(video["width"], video["height"]) <= 0
-                    or video.get("codec_name") != "h264" or "mp4" not in data["format"]["format_name"].split(",")):
-                raise PublishError("INVALID_MEDIA", "Reels require a valid MP4 video with H.264 video.")
-            if video["width"] * 16 != video["height"] * 9:
-                raise PublishError("INVALID_REEL_ASPECT", "Reels require full-frame vertical 9:16 source media; prepare it before upload.")
-            return ".mp4"
-        except FileNotFoundError as exc:
-            raise PublishError("FFPROBE_MISSING", "Install ffmpeg (ffprobe) before publishing Reels.", 3) from exc
-        except (subprocess.SubprocessError, ValueError, KeyError, StopIteration, TypeError) as exc:
-            raise PublishError("INVALID_MEDIA", "ffprobe could not validate this Reel.") from exc
+        width, height = probe_video(path)
+        if width * 16 != height * 9:
+            raise PublishError("INVALID_REEL_ASPECT", "Reels require full-frame vertical 9:16 source media; prepare it before upload.")
+        return ".mp4"
     try:
         from PIL import Image
         with Image.open(path) as image:

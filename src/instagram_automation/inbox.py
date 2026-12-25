@@ -19,12 +19,11 @@ from inbox_automation.client import PAGE, accepted_message
 
 from . import human
 from . import inbox_parse as parse
+from . import posting
+from .session import NOT_NOW, ORIGIN, blocked
 
-ORIGIN = "https://www.instagram.com"
 INBOX = ORIGIN + "/direct/inbox/"
 GRAPHQL = "/api/graphql"
-SIGNED_OUT = re.compile(r"^/accounts/(login/?$|logout|onetap|emailsignup|signup)")
-CHALLENGE = re.compile(r"^/(challenge|checkpoint|auth_platform|consent)(/|$)|^/accounts/(login/two_|suspended|disabled)")
 CONVERSATION_ID = re.compile(r"\d{5,40}")
 
 LIST, OLDER, OLDER_PROFESSIONAL = "PolarisDirectInboxQuery", "IGDThreadListOffMsysPaginationQuery", "IGDThreadListProfessionalOffMsysPaginationQuery"
@@ -68,16 +67,6 @@ SHOWN = """() => {
   return document.title + '|' + (list ? list.innerText : '').slice(0, 4000).split('\\n').filter(line => !/^\\W*\\d+\\s?\\p{L}{1,4}\\W*$/u.test(line)).join('|');
 }"""
 EDITOR = '[contenteditable="true"][data-lexical-editor="true"]'
-NOT_NOW = re.compile(r"^\s*(Not now|Не сейчас)\s*$", re.IGNORECASE)
-
-
-def blocked(url: str) -> InboxError | None:
-    path = urlparse(url).path or "/"
-    if CHALLENGE.search(path):
-        return InboxError("CHALLENGE", "Instagram asks for a verification; run login again and pass it in the window.")
-    if SIGNED_OUT.search(path):
-        return InboxError("SIGNED_OUT", "Instagram ended this session; run login again.")
-    return None
 
 
 def conversation_id(value: str) -> str:
@@ -326,6 +315,9 @@ class Instagram(Client):
         # Accepted, but in an unknown form: the conversation itself names the message.
         return await accepted_message(self, conversation, text, clicked, known)
 
+    async def publish(self, post, before_send) -> str | None:
+        return await posting.publish(self.context, self.me, self.handle, post, before_send, self.timeout)
+
     def _same(self, conversation):
         if urlparse(self.page.url).path.rstrip("/") != f"/direct/t/{conversation}":
             raise InboxError("CONVERSATION_NOT_FOUND", "Instagram opened another conversation.", 3)
@@ -357,5 +349,6 @@ async def signed_in(context) -> bool:
     return any(c["name"] == "sessionid" and c["value"] for c in await context.cookies(ORIGIN))
 
 
-NETWORK = Network(id="instagram", title="Instagram", login_url=ORIGIN + "/accounts/login/", signed_in=signed_in, client=Instagram, port=8799, max_text=1000)
+NETWORK = Network(id="instagram", title="Instagram", login_url=ORIGIN + "/accounts/login/", signed_in=signed_in, client=Instagram, port=8799, max_text=1000,
+                  publishing=posting.PUBLISHING)
 main = partial(run, NETWORK)

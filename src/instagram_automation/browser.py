@@ -65,6 +65,16 @@ async def one(locator, description):
     return locator
 
 
+async def lexical_text(editor):
+    """The text of Instagram's rich text field, with its line breaks."""
+    return await editor.locator(":scope > p").evaluate_all(r"""paragraphs => {
+        const text=node => node.nodeType===Node.TEXT_NODE ? node.nodeValue :
+            node.nodeName==='BR' ? '\n' : Array.from(node.childNodes).map(text).join('');
+        return paragraphs.map(paragraph => paragraph.children.length===1 &&
+            paragraph.firstElementChild.tagName==='BR' ? '' : text(paragraph)).join('\n');
+    }""")
+
+
 def post_url(value):
     parsed = urlsplit(urljoin(HOME, value))
     if parsed.scheme != "https" or parsed.hostname not in {"instagram.com", "www.instagram.com"} or not POST_PATH.fullmatch(parsed.path):
@@ -349,12 +359,7 @@ class InstagramEditor:
         editor = await self.caption_editor()
         tag = await editor.evaluate("element => element.tagName.toLowerCase()")
         if await editor.get_attribute("data-lexical-editor") == "true":
-            return await editor.locator(":scope > p").evaluate_all(r"""paragraphs => {
-                const text=node => node.nodeType===Node.TEXT_NODE ? node.nodeValue :
-                    node.nodeName==='BR' ? '\n' : Array.from(node.childNodes).map(text).join('');
-                return paragraphs.map(paragraph => paragraph.children.length===1 &&
-                    paragraph.firstElementChild.tagName==='BR' ? '' : text(paragraph)).join('\n');
-            }""")
+            return await lexical_text(editor)
         return await editor.input_value() if tag in {"textarea", "input"} else await editor.inner_text()
 
     async def fill_caption(self, caption):
