@@ -26,6 +26,7 @@ NOT_SHARED = re.compile(r"could(?:n['’]t| not) be shared")
 CODE = re.compile(r"[A-Za-z0-9_-]+")
 PHOTOS = (".jpg", ".jpeg", ".png")
 NARROWEST, WIDEST, ROUNDING = 3 / 4, 1.91, 0.01
+SAME = 0.005        # how far two photos of one shape may differ, because their sides are whole pixels
 SLOWEST = 250_000   # bytes a second an upload may be slow at before it counts as stuck
 PROCESSING = 300    # seconds Instagram may work on a video after the upload
 
@@ -50,7 +51,7 @@ def check(post):
         raise InboxError("INVALID_MEDIA", "Instagram takes JPEG and PNG photos, and MP4 videos with H.264.") from None
     if any(not NARROWEST * (1 - ROUNDING) <= each <= WIDEST * (1 + ROUNDING) for each in shapes):
         raise InboxError("INVALID_MEDIA", "Instagram would cut this photo: it shows shapes from 3:4 to 1.91:1. Crop it first.")
-    if any(abs(each / shapes[0] - 1) > 2 * ROUNDING for each in shapes):
+    if any(abs(each / shapes[0] - 1) > SAME for each in shapes):
         raise InboxError("INVALID_MEDIA", "Instagram gives all photos of a post the shape of the first and cuts the rest. Crop them to one shape first.")
 
 

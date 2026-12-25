@@ -8,7 +8,7 @@ It drives Instagram's own web page in [Camoufox](https://github.com/daijro/camou
 | `instagram-automation` | Direct messages: list conversations, read, send. Posts: a photo, a carousel or a video. Both also through a local HTTP service with new-message events |
 | `igpub` | Publishing for a campaign: captions from a metadata file, a Reel cover, and a check of the published post |
 
-> **Know the risk.** Instagram's rules restrict automated access. Instagram may ask for a verification, limit the account or suspend it. Use this only for your own account and at a human pace. It is not a tool for mass outreach: an account sends at most 40 direct messages and publishes at most 5 posts a day unless you change that.
+> **Know the risk.** Instagram's rules restrict automated access. Instagram may ask for a verification, limit the account or suspend it. Use this only for your own account and at a human pace. It is not a tool for mass outreach: `instagram-automation` sends at most 40 direct messages and publishes at most 5 posts a day for an account unless you change that. `igpub` has no daily limit.
 
 ## Install
 
@@ -117,7 +117,7 @@ Errors are `{error: {code, message}}`. New messages are noticed by looking at th
 | `INSTAGRAM_AUTOMATION_DAILY_POSTS` | `5` | Posts an account may publish in 24 hours |
 | `INSTAGRAM_AUTOMATION_TOKEN` | | Secret for `serve` |
 
-The journal keeps a digest of each message, not its text. Of a post it keeps the text, because it is public; the uploaded files are removed after the publish.
+The journal keeps a digest of each message, not its text. Of a post it keeps the first 280 characters of the text, because it is public, and answers with them as `text`; the uploaded files are removed after the publish.
 
 ### Limits
 

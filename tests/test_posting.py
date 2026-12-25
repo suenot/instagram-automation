@@ -26,7 +26,7 @@ def test_the_network_offers_posts():
 
 
 def test_photos_instagram_would_cut_are_refused(tmp_path):
-    for name, size in {"square.png": (600, 600), "tallest.jpg": (900, 1200), "widest.jpg": (1146, 600), "tall.jpg": (800, 1200), "wide.jpg": (1300, 600)}.items():
+    for name, size in {"square.png": (600, 600), "large.jpg": (1200, 1200), "nearly.jpg": (611, 600), "tallest.jpg": (900, 1200), "widest.jpg": (1146, 600), "tall.jpg": (800, 1200), "wide.jpg": (1300, 600)}.items():
         Image.new("RGB", size).save(tmp_path / name)
     turned = Image.Exif()
     turned[0x0112] = 6  # a phone's photo: stored lying down, shown upright
@@ -36,7 +36,8 @@ def test_photos_instagram_would_cut_are_refused(tmp_path):
     for name in ("square.png", "tallest.jpg", "widest.jpg", "phone.jpg"):
         posting.check(post(tmp_path, name))
     posting.check(post(tmp_path, "tallest.jpg", "phone.jpg"))
-    for names in (("tall.jpg",), ("wide.jpg",), ("text.jpg",), ("square.png", "tallest.jpg")):
+    posting.check(post(tmp_path, "square.png", "large.jpg"))
+    for names in (("tall.jpg",), ("wide.jpg",), ("text.jpg",), ("square.png", "tallest.jpg"), ("square.png", "nearly.jpg")):
         assert refused(post(tmp_path, *names)) == "INVALID_MEDIA"
 
 
