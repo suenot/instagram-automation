@@ -1,14 +1,14 @@
 # instagram-automation
 
-Read and answer Instagram direct messages, and publish Reels, photos and carousels, from your own account: from the command line, or through a small local HTTP API.
+Read and answer Instagram direct messages, and publish photos, carousels and videos, from your own account: from the command line, or through a small local HTTP API.
 It drives Instagram's own web page in [Camoufox](https://github.com/daijro/camoufox), so it needs no API key.
 
 | Command | What it does |
 |---|---|
-| `instagram-automation` | Direct messages: list conversations, read, send, and a local HTTP service with new-message events |
-| `igpub` | Publishing: Reels, photos and ordered image carousels, each request at most once |
+| `instagram-automation` | Direct messages: list conversations, read, send. Posts: a photo, a carousel or a video. Both also through a local HTTP service with new-message events |
+| `igpub` | Publishing for a campaign: captions from a metadata file, a Reel cover, and a check of the published post |
 
-> **Know the risk.** Instagram's rules restrict automated access. Instagram may ask for a verification, limit the account or suspend it. Use this only for your own account and at a human pace. It is not a tool for mass outreach: an account sends at most 40 direct messages a day unless you change that.
+> **Know the risk.** Instagram's rules restrict automated access. Instagram may ask for a verification, limit the account or suspend it. Use this only for your own account and at a human pace. It is not a tool for mass outreach: an account sends at most 40 direct messages and publishes at most 5 posts a day unless you change that.
 
 ## Install
 
@@ -24,7 +24,7 @@ uv run instagram-automation --version
 
 Publishing Reels also needs `ffmpeg`: `ffprobe` inspects the file. On Debian or Ubuntu the browser needs `sudo apt-get install ffmpeg xvfb libgtk-3-0 libdbus-glib-1-2 libasound2`.
 
-Dependencies are pinned in `pyproject.toml` and `uv.lock`: Camoufox 0.5.7 with its paired browser 156.0.1-beta.34, Playwright 1.60.0, [inbox-automation](https://github.com/suenot/inbox-automation) 0.3.4 and [metadata-automation](https://github.com/suenot/metadata-automation) 0.2.0. `CAMOUFOX_EXECUTABLE_PATH` selects an already installed paired browser.
+Dependencies are pinned in `pyproject.toml` and `uv.lock`: Camoufox 0.5.7 with its paired browser 156.0.1-beta.34, Playwright 1.60.0, [inbox-automation](https://github.com/suenot/inbox-automation) 0.4.0 and [metadata-automation](https://github.com/suenot/metadata-automation) 0.2.0. `CAMOUFOX_EXECUTABLE_PATH` selects an already installed paired browser.
 
 The two commands keep separate browser profiles, so sign in once for each one you use.
 
@@ -64,6 +64,21 @@ A `--request-id` names one message. Once the message has left, repeating the com
 
 Reading does not mark a conversation as read. Sending opens the conversation, and the read mark its page asks for is held back too.
 
+### Posts
+
+```sh
+uv run instagram-automation publish --account main --request-id post-1 --text "Good morning" --media photo.jpg --dry-run
+uv run instagram-automation publish --account main --request-id post-1 --text "Good morning" --media photo.jpg
+```
+
+A post holds one photo, a carousel of 2 to 10 photos (JPEG or PNG, up to 30 MB each) or one MP4 video (H.264, up to 512 MB), and a caption of up to 2200 characters. Instagram publishes a video as a reel. `--ai-generated` turns on Instagram's AI label.
+
+Nothing is cut without a word. Instagram shows photos from 3:4 to 1.91:1, and gives all photos of a carousel the shape of the first; a photo that does not fit is refused before the click, so crop it first. The post goes to Instagram only: the editor's offer to share it to Facebook as well is held back.
+
+The same rules apply as for messages: one click for each `--request-id`, and a request whose outcome is unknown (exit code 4) is never sent again. When Instagram answers the click with a clear no, nothing was published and the request may be tried again. `--dry-run` fills in Instagram's editor and stops before the click; Instagram uploads the files only after it.
+
+The Instagram account must be in English, or accept English for the page.
+
 ### Local service
 
 ```sh
@@ -83,6 +98,10 @@ The service keeps one headless browser open per account and listens on 127.0.0.1
 | `GET /accounts/{account}/conversations?limit=20` | `{conversations: [...]}`, latest first |
 | `GET /accounts/{account}/conversations/{id}/messages?limit=20&before=MESSAGE_ID` | `{messages: [...]}`, newest first |
 | `POST /accounts/{account}/conversations/{id}/messages` | Body `{text, request_id}`; answers `{status, message, error}` |
+| `GET /publishing` | What a post may hold: `{publishing: {kinds, max_text, audiences, ai_label, daily_posts}}` |
+| `POST /accounts/{account}/posts` | Multipart body: first the part `post` with JSON `{request_id, text, ai_generated}`, then every file as a part `media`. `202` with the post while it is being published |
+| `GET /accounts/{account}/posts?limit=20` | `{posts: [...]}`, latest first |
+| `GET /accounts/{account}/posts/{request_id}` | `{request_id, status, kind, text, audience, url, error, updated_at}` |
 | `GET /events?after=CURSOR&wait=25` | Waits for new messages: `{events: [{account, conversation, message}], cursor, reset}`. `reset: true` means events may have been missed, so read the conversations again |
 
 Errors are `{error: {code, message}}`. New messages are noticed by looking at the open page, which Instagram updates itself; the conversations are asked for when the page changes, and otherwise every ten minutes.
@@ -95,21 +114,24 @@ Errors are `{error: {code, message}}`. New messages are noticed by looking at th
 |---|---|---|
 | `INSTAGRAM_AUTOMATION_STATE_DIR` | `~/.local/state/instagram-automation` | Browser profiles and the send journal, readable only by you |
 | `INSTAGRAM_AUTOMATION_DAILY_SENDS` | `40` | Messages an account may send in 24 hours |
+| `INSTAGRAM_AUTOMATION_DAILY_POSTS` | `5` | Posts an account may publish in 24 hours |
 | `INSTAGRAM_AUTOMATION_TOKEN` | | Secret for `serve` |
 
-The journal keeps a digest of each message, not its text.
+The journal keeps a digest of each message, not its text. Of a post it keeps the text, because it is public; the uploaded files are removed after the publish.
 
 ### Limits
 
 Checked on the live site with a real inbox: finding out who is signed in from a saved session, listing the conversations, and reading them page by page. Groups, unread conversations, message requests, professional accounts and sending were so far checked only in the real browser against an invented page built like Instagram's.
 
+Posts were checked in Instagram's live editor up to the Share button, without the click: one photo, a carousel, a wide and a tall video, a caption of several lines. The click and Instagram's answers were checked against an invented page only.
+
 Text messages of up to 1000 characters in existing conversations. A long message takes about a minute, because it is typed key by key. Attachments are listed by kind; they are not downloaded or sent. Accept a message request on Instagram before answering it. A professional account shows its Primary folder.
 
 ## Publishing
 
-`igpub` publishes Reels, photos and ordered image carousels. Callers own scheduling and queues. The `(account, request_id)` journal prevents a second Share after a confirmed or ambiguous submission.
+`igpub` publishes Reels, photos and ordered image carousels, to Instagram only: the editor's offer to share to Facebook as well is held back. Photos keep their own shape; one that Instagram would cut stops before Share. Callers own scheduling and queues. The `(account, request_id)` journal prevents a second Share after a confirmed or ambiguous submission.
 
-**Status:** the [Key West Reel](https://www.instagram.com/reel/DeNTjGsu_d6/) was published through one CLI Share on 2026-10-08, using the original 1080×1920 MP4, exact metadata caption, custom cover, Public account and AI label. Its successful `configure_to_clips` response identified the new shortcode with the matching author/caption/video object. The request was reconciled after inspecting that exact video and fixing verification of Instagram's new Reels viewer redirect and nested caption author. Journal status is `published`; no second Share occurred. A fresh cookie-free Camoufox also verified the exact author/caption and playable vertical video. Photo/carousel live preparation, default browser fetch/cache and target Linux acceptance remain unverified.
+**Status:** the [Key West Reel](https://www.instagram.com/reel/DeNTjGsu_d6/) was published through one CLI Share on 2026-10-08, using the original 1080×1920 MP4, exact metadata caption, custom cover, Public account and AI label. Its successful `configure_to_clips` response identified the new shortcode with the matching author/caption/video object. The request was reconciled after inspecting that exact video and fixing verification of Instagram's new Reels viewer redirect and nested caption author. Journal status is `published`; no second Share occurred. A fresh cookie-free Camoufox also verified the exact author/caption and playable vertical video. Photo and carousel preparation passed on the live editor on 2026-12-25, up to but without Share. Default browser fetch/cache and target Linux acceptance remain unverified.
 
 ### Bind an account
 
@@ -231,11 +253,11 @@ The loopback form chooses a saved account, format, ordered local files, and capt
 ```sh
 uv run playwright install chromium --only-shell   # for the publisher's controlled browser tests
 uv run pytest -q
-INSTAGRAM_AUTOMATION_BROWSER_TESTS=1 uv run pytest -q tests/test_inbox_browser.py   # messages, in the real browser against an invented page
+INSTAGRAM_AUTOMATION_BROWSER_TESTS=1 uv run pytest -q tests/test_inbox_browser.py tests/test_posting_browser.py   # messages and posts, in the real browser against invented pages
 ```
 
-The sign-in window, send journal, HTTP service and command line of `instagram-automation` come from [inbox-automation](https://github.com/suenot/inbox-automation), the core shared with the packages of other networks. This repository holds what is Instagram's own: `inbox.py` (the client) and `inbox_parse.py` (the shape of its answers).
+The sign-in window, send journal, HTTP service and command line of `instagram-automation` come from [inbox-automation](https://github.com/suenot/inbox-automation), the core shared with the packages of other networks. This repository holds what is Instagram's own: `inbox.py` (the client), `inbox_parse.py` (the shape of its answers), `posting.py` (posts) and `editor.py` (the steps of the post editor that `igpub` takes too).
 
 ### What was verified for publishing
 
-Local checks cover JSON, metadata schema, captions, snapshots, carousel order, process locks, alias collisions, conflicts, cover/AI fingerprints, DNS/connect deadlines, retries, crash recovery, cached outcomes, and one Share. Controlled headless browser DOM checks exercise square-crop rejection using a real 9:16 MP4, explicit 9:16 geometry, cover bytes, real AI states, exact author caption extraction and image type/count/order. The same fixtures can use the real Camoufox wrapper by setting `IGPUB_TEST_CAMOUFOX=1` and `CAMOUFOX_EXECUTABLE_PATH`; no Instagram session is used. Live macOS Reel acceptance verified the account, Public setting, explicit crop, exact cover bytes, exact multiline caption, AI state and enabled Share with complete release media. Guest post verification passed for the existing campaign Reel without cookies. Remaining gates: default macOS fetch/cache selection and target Linux runtime; live photo/carousel preparation and numbered carousel controls; future UI revisions of the observed Share and configure-response flow. The Key West CLI Share, same-request reconciliation and exact video/caption checks passed on macOS. Four focused Camoufox fixtures cover nested author links, ambiguous same-author comments, same-shortcode viewer redirects and rejection of another shortcode.
+Local checks cover JSON, metadata schema, captions, snapshots, carousel order, process locks, alias collisions, conflicts, cover/AI fingerprints, DNS/connect deadlines, retries, crash recovery, cached outcomes, and one Share. Controlled headless browser DOM checks exercise square-crop rejection using a real 9:16 MP4, explicit 9:16 geometry, cover bytes, real AI states, exact author caption extraction and image type/count/order. The same fixtures can use the real Camoufox wrapper by setting `IGPUB_TEST_CAMOUFOX=1` and `CAMOUFOX_EXECUTABLE_PATH`; no Instagram session is used. Live macOS Reel acceptance verified the account, Public setting, explicit crop, exact cover bytes, exact multiline caption, AI state and enabled Share with complete release media. Guest post verification passed for the existing campaign Reel without cookies. Remaining gates: default macOS fetch/cache selection and target Linux runtime; numbered carousel controls of a published post; future UI revisions of the observed Share and configure-response flow. The Key West CLI Share, same-request reconciliation and exact video/caption checks passed on macOS. Four focused Camoufox fixtures cover nested author links, ambiguous same-author comments, same-shortcode viewer redirects and rejection of another shortcode.
