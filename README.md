@@ -125,6 +125,8 @@ Checked on the live site with a real inbox: finding out who is signed in from a 
 
 Posts were checked in Instagram's live editor up to the Share button, without the click: one photo, a carousel, a wide and a tall video, a caption of several lines. The click and Instagram's answers were checked against an invented page only.
 
+What was not checked live still needs people with real accounts: [testers wanted](https://github.com/suenot/instagram-automation/issues/12).
+
 Text messages of up to 1000 characters in existing conversations. A long message takes about a minute, because it is typed key by key. Attachments are listed by kind; they are not downloaded or sent. Accept a message request on Instagram before answering it. A professional account shows its Primary folder.
 
 ## Publishing
